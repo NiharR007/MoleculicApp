@@ -1,0 +1,28 @@
+REM === 0. (Optional) Install Hugging Face CLI ===
+pip install -U "huggingface_hub[cli]"
+
+REM === 1. Download models into ./models ===
+mkdir models
+hf download nomic-ai/nomic-embed-text-v2-moe-GGUF --include "nomic-embed-text-v2-moe.Q4_K_S.gguf" --local-dir ./models
+hf download bartowski/google_gemma-3-1b-it-GGUF --include "google_gemma-3-1b-it-Q4_K_M.gguf" --local-dir ./models
+
+REM === 2. Build all Docker images ===
+docker compose build
+
+REM === 3. Start core services (DB, embed server, Rust backend, LLM chat) ===
+docker compose up -d postgres llama-server rustingester llama-chat
+
+REM === 4. Ingest ChatGPT conversations into the digital twin schema ===
+curl -X POST http://localhost:3000/ingest/chatgpt/conversations
+
+REM === 5. Embed all segments with Nomic v2 (run once; embeds everything) ===
+curl -X POST http://localhost:3000/ingest/segments/embed
+
+REM === 6. (Optional) Test retrieval directly ===
+curl -X POST http://localhost:3000/query/llm-context -H "Content-Type: application/json" -d "{\"query\":\"pip install editdistance\",\"top_k\":8,\"max_tokens\":1500,\"include_kg_edges\":false,\"retrieval_mode\":\"direct_only\"}"
+
+REM === 7. Run the TUI (interactive, uses Gemma 3 1B) ===
+docker compose --profile tui run --rm tui
+
+REM === 8. Stop all running containers when done ===
+docker compose down
