@@ -4,24 +4,34 @@ public struct ContentView: View {
     @State private var selectedTab = 0
     @StateObject private var chatViewModel = ChatViewModel()
     
+    // Docker State
+    private let dockerMissing = ProcessInfo.processInfo.environment["MOLECULIC_DOCKER_MISSING"] != nil
+    private let dockerNotRunning = ProcessInfo.processInfo.environment["MOLECULIC_DOCKER_NOT_RUNNING"] != nil
+    
     public init() {}
     
     public var body: some View {
-        NavigationSplitView {
-            List(selection: $selectedTab) {
-                Label("Simple Chat", systemImage: "message.fill")
-                    .tag(0)
-                Label("Settings", systemImage: "gear")
-                    .tag(2)
-            }
-            .scrollContentBackground(.hidden)
-            .background(Color.moleculicSidebarBg)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 200)
-        } detail: {
-            if selectedTab == 0 {
-                ChatView(chatViewModel: chatViewModel)
-            } else {
-                SettingsView()
+        if dockerMissing || dockerNotRunning {
+            DockerSetupView(isMissing: dockerMissing)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.moleculicDarkBg)
+        } else {
+            NavigationSplitView {
+                List(selection: $selectedTab) {
+                    Label("Simple Chat", systemImage: "message.fill")
+                        .tag(0)
+                    Label("Settings", systemImage: "gear")
+                        .tag(2)
+                }
+                .scrollContentBackground(.hidden)
+                .background(Color.moleculicSidebarBg)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 200)
+            } detail: {
+                if selectedTab == 0 {
+                    ChatView(chatViewModel: chatViewModel)
+                } else {
+                    SettingsView()
+                }
             }
         }
     }
@@ -79,7 +89,7 @@ struct ChatView: View {
                         WelcomeView()
                         
                         // Centered Input Box for Empty State
-                        InputBox(text: $inputText, isFocused: _isFocused, onSend: sendMessage)
+                        InputBox(text: $inputText, isGenerating: chatViewModel.isGenerating, onSend: sendMessage)
                             .padding(.horizontal, 40)
                             .padding(.bottom, 100)
                             .frame(maxWidth: 700)
@@ -112,7 +122,7 @@ struct ChatView: View {
                         Divider()
                             .overlay(Color.moleculicSurfaceHighlight)
                         
-                        InputBox(text: $inputText, isFocused: _isFocused, onSend: sendMessage)
+                        InputBox(text: $inputText, isGenerating: chatViewModel.isGenerating, onSend: sendMessage)
                             .padding(20)
                             .background(Color.moleculicDarkBg.opacity(0.95))
                     }
@@ -134,20 +144,21 @@ struct ChatView: View {
 // Reusable Input Box Component
 struct InputBox: View {
     @Binding var text: String
-    @FocusState var isFocused: Bool
+    var isGenerating: Bool
     var onSend: () -> Void
+    
+    @State private var inputHeight: CGFloat = 40
     
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            TextField("How can I help you today?", text: $text, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(.moleculicBody)
-                .focused($isFocused)
-                .lineLimit(1...5)
-                .onSubmit {
-                    onSend()
-                }
-                .padding(16)
+            MacTextEditor(
+                text: $text,
+                height: $inputHeight,
+                onSubmit: onSend,
+                isDisabled: isGenerating
+            )
+            .frame(height: inputHeight)
+            .padding(12)
         }
         .background(Color.moleculicPanelBg)
         .cornerRadius(12)
@@ -159,25 +170,20 @@ struct InputBox: View {
             HStack {
                 Spacer()
                 Button(action: onSend) {
-                    Image(systemName: "arrow.up")
+                    Image(systemName: isGenerating ? "hourglass" : "arrow.up")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(text.isEmpty ? .gray : .white)
+                        .foregroundColor(text.isEmpty || isGenerating ? .gray : .white)
                         .padding(8)
                         .background(
                             RoundedRectangle(cornerRadius: 8)
-                                .fill(text.isEmpty ? Color.clear : Color.moleculicBlue.opacity(0.8))
+                                .fill(text.isEmpty || isGenerating ? Color.clear : Color.moleculicBlue.opacity(0.8))
                         )
                 }
                 .buttonStyle(.plain)
-                .disabled(text.isEmpty)
+                .disabled(text.isEmpty || isGenerating)
                 .padding(8)
             }
         )
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                self.isFocused = true
-            }
-        }
     }
 }
 
@@ -232,7 +238,9 @@ struct MessageBubble: View {
 // Native NSTextView wrapper for reliable keyboard input
 struct MacTextEditor: NSViewRepresentable {
     @Binding var text: String
+    @Binding var height: CGFloat
     var onSubmit: () -> Void
+    var isDisabled: Bool
     
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSScrollView()
@@ -249,17 +257,12 @@ struct MacTextEditor: NSViewRepresentable {
         textView.autoresizingMask = [.width]
         textView.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
         textView.textContainer?.widthTracksTextView = true
-        textView.isAutomaticQuoteSubstitutionEnabled = false
-        textView.isAutomaticDashSubstitutionEnabled = false
-        textView.isAutomaticTextReplacementEnabled = false
-        textView.isAutomaticSpellingCorrectionEnabled = false
         
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
         
-        // Store textView reference in coordinator
         context.coordinator.textView = textView
         
         return scrollView
@@ -267,64 +270,55 @@ struct MacTextEditor: NSViewRepresentable {
     
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? NSTextView else { return }
+        
         if textView.string != text {
             textView.string = text
         }
         
-        // Aggressively try to make it first responder
-        if context.coordinator.shouldBecomeFirstResponder {
-            DispatchQueue.main.async {
-                textView.window?.makeFirstResponder(textView)
-                NSApp.activate(ignoringOtherApps: true)
-                textView.window?.makeKeyAndOrderFront(nil)
-            }
-            context.coordinator.shouldBecomeFirstResponder = false
-        }
+        textView.isEditable = !isDisabled
+        
+        // Recalculate height
+        context.coordinator.recalculateHeight(textView)
     }
     
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
     }
     
+    @MainActor
     class Coordinator: NSObject, NSTextViewDelegate {
         var parent: MacTextEditor
-        var shouldBecomeFirstResponder = true
         weak var textView: NSTextView?
         
         init(_ parent: MacTextEditor) {
             self.parent = parent
-            super.init()
-            
-            // Set up a timer to keep trying to grab focus
-            Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] timer in
-                guard let self = self, let textView = self.textView else {
-                    timer.invalidate()
-                    return
-                }
-                
-                // If window exists and textView is not first responder, try to make it so
-                Task { @MainActor in
-                    if let window = textView.window,
-                       window.firstResponder !== textView {
-                        window.makeFirstResponder(textView)
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
-                }
-            }
         }
         
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
-            DispatchQueue.main.async {
-                self.parent.text = textView.string
+            self.parent.text = textView.string
+            recalculateHeight(textView)
+        }
+        
+        func recalculateHeight(_ textView: NSTextView) {
+            guard let layoutManager = textView.layoutManager,
+                  let textContainer = textView.textContainer else { return }
+            
+            layoutManager.ensureLayout(for: textContainer)
+            let usedRect = layoutManager.usedRect(for: textContainer)
+            let newHeight = max(40, usedRect.height + 10) // Min height 40
+            
+            if abs(parent.height - newHeight) > 1 {
+                self.parent.height = newHeight
             }
         }
         
         func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-                DispatchQueue.main.async {
-                    self.parent.onSubmit()
+                if let event = NSApp.currentEvent, event.modifierFlags.contains(.shift) {
+                    return false // Allow default behavior (newline)
                 }
+                self.parent.onSubmit()
                 return true
             }
             return false

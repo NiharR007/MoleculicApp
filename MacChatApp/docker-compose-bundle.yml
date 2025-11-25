@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  postgres:
+    # We use the official image + pgvector installation if needed, 
+    # or build from the bundled Dockerfile.
+    # Since we want to be self-contained, let's build from the Dockerfile in the same dir.
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+    container_name: moleculic-postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/01-init.sql
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=rustingester
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

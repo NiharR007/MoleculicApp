@@ -1,0 +1,166 @@
+# === macOS ===
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icache
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# === Xcode / Swift ===
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcworkspace/contents.xcworkspacedata
+*.xcworkspace/*
+!*.xcworkspace/contents.xcworkspacedata
+.build/
+DerivedData/
+*.moved-aside
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata/
+*.xccheckout
+*.xcscmblueprint
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# === Swift Package Manager ===
+.swiftpm/
+Packages/
+Package.resolved
+.build/
+
+# === Rust ===
+target/
+**/*.rs.bk
+Cargo.lock
+debug/
+*.pdb
+
+# === Node.js ===
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# === Python ===
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+*.egg-info/
+dist/
+build/
+
+# === Docker ===
+docker-compose.override.yml
+
+# === Database ===
+*.db
+*.sqlite
+*.sqlite3
+postgres-data/
+
+# === LLM Models (Large files) ===
+models/
+*.gguf
+*.bin
+*.safetensors
+*.onnx
+
+# === Logs ===
+*.log
+logs/
+*.out
+chat_server.log
+embed_server.log
+
+# === Data Files (Sensitive) ===
+Data/conversations.json
+Data/*.json
+*.csv
+*.parquet
+
+# === Environment Variables ===
+.env
+.env.local
+.env.*.local
+*.env
+
+# === IDE ===
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# === Build Artifacts ===
+*.app
+*.dmg
+*.pkg
+*.zip
+*.tar.gz
+dist/
+*.o
+*.a
+*.dylib
+
+# === Temporary Files ===
+tmp/
+temp/
+*.tmp
+*.bak
+*.cache
+
+# === Application Support ===
+Library/
+
+# === Test Coverage ===
+coverage/
+*.coverage
+.nyc_output/
+
+# === Certificates & Keys (Security) ===
+*.p12
+*.pem
+*.key
+*.cert
+*.crt
+*.cer
+*.p7b
+*.p7r
+*.spc
+*.pvk
+*.pfx
+
+# === macOS App Specific ===
+MacChatApp/*.app
+MacChatApp/build/
+MacChatApp/.build/
+
+# === Keep These ===
+!.gitignore
+!README.md
+!LICENSE

@@ -9,7 +9,6 @@ class IngestionService: ObservableObject {
     @Published var totalSegments: Int = 0
     
     private let apiBaseUrl = "http://localhost:3000"
-    private let rustIngesterPath = "/Users/niharpatel/Desktop/Moleculic/RustIngester1"
     
     func importFile(at sourceUrl: URL) async {
         isIngesting = true
@@ -31,18 +30,24 @@ class IngestionService: ObservableObject {
         }
         
         do {
-            // 1. Copy file to RustIngester Data directory
+            // 1. Copy file to Application Support Data directory
             let fileManager = FileManager.default
-            let destinationUrl = URL(fileURLWithPath: "\(rustIngesterPath)/Data/conversations.json")
+            
+            // Get Application Support directory
+            guard let appSupportUrl = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+                throw NSError(domain: "App", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not find Application Support directory"])
+            }
+            
+            let moleculicDataUrl = appSupportUrl.appendingPathComponent("Moleculic/Data")
+            let destinationUrl = moleculicDataUrl.appendingPathComponent("conversations.json")
+            
+            // Create directory if needed
+            try fileManager.createDirectory(at: moleculicDataUrl, withIntermediateDirectories: true)
             
             // Remove existing file if present
             if fileManager.fileExists(atPath: destinationUrl.path) {
                 try fileManager.removeItem(at: destinationUrl)
             }
-            
-            // Create directory if needed
-            try fileManager.createDirectory(at: destinationUrl.deletingLastPathComponent(), 
-                                           withIntermediateDirectories: true)
             
             try fileManager.copyItem(at: sourceUrl, to: destinationUrl)
             
